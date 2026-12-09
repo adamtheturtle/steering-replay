@@ -65,8 +65,7 @@ def load_suite(path: Path) -> LoadedSuite:
         exists=True, dir_okay=False, resolve_path=True, path_type=Path
     ),
 )
-@click.pass_context
-def main(context: click.Context, suite_path: Path) -> None:
+def main(suite_path: Path) -> None:
     """Compare Codex conversations across prompt variants.
 
     SUITE is a YAML file with variants and scenarios.
@@ -101,7 +100,7 @@ def main(context: click.Context, suite_path: Path) -> None:
         starter=starter,
     )
     if not completed:
-        context.exit(1)
+        raise click.ClickException("One or more replays failed.")
 
 
 if __name__ == "__main__":

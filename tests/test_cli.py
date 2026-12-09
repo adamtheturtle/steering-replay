@@ -92,6 +92,7 @@ class ReplayTest(unittest.TestCase):
             )
 
             self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("One or more replays failed.", result.stderr)
             self.assertIn(
                 "baseline: turn 2: Codex exited with status 9", result.stdout
             )
