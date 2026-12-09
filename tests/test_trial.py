@@ -13,35 +13,6 @@ from steering_replay.cli import main
 
 _USAGE_ERROR = 2
 
-FAKE_CODEX = """
-import json
-import sys
-from pathlib import Path
-
-args = sys.argv[1:]
-if args[0] == "-C":
-    assert (Path(args[1]) / "message.txt").read_text() == "starter"
-    assert args[2:] == [
-        "-s", "workspace-write", "-c", 'developer_instructions="baseline"'
-    ]
-else:
-    workspace = Path.cwd()
-    output = workspace.parent
-    assert (workspace / "message.txt").read_text() == "starter"
-    turn = sys.stdin.read()
-    if turn == "Hello again.":
-        reply = output / "turn-2.txt"
-        assert args[9:] == [
-            "resume", "test-thread", "--output-last-message", str(reply), "-"
-        ]
-    else:
-        assert turn == "Host:\\n\\nSay hello."
-        reply = output / "turn-1.txt"
-        assert args[9:] == ["--output-last-message", str(reply), "-"]
-    reply.write_text("Hello.")
-    print(json.dumps({"type": "thread.started", "thread_id": "test-thread"}))
-"""
-
 
 def test_baseline_only_requires_a_baseline_file() -> None:
     """Report missing trial options as a Click usage error."""
@@ -61,7 +32,11 @@ def test_runs_batch_and_interactive_from_the_same_zip(
     """Use the CLI with rendered prompts, a ZIP, and custom roles."""
     fake_codex = tmp_path / "codex"
     fake_codex.write_text(
-        f"#!{sys.executable}\n{FAKE_CODEX}", encoding="utf-8"
+        f"#!{sys.executable}\n"
+        + Path(__file__)
+        .with_name("fake_codex_trial.py")
+        .read_text(encoding="utf-8"),
+        encoding="utf-8",
     )
     fake_codex.chmod(0o755)
     scenario = tmp_path / "scenario.yml"

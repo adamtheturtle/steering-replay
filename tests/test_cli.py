@@ -12,57 +12,6 @@ from steering_replay.cli import main
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "suite.yml"
 
-FAKE_CODEX = """import json
-import sys
-from pathlib import Path
-
-args = sys.argv[1:]
-workspace = Path.cwd()
-output = workspace.parent
-thread = output.name + "-thread"
-turn = sys.stdin.read()
-birds = workspace / "birds.txt"
-examples = Path(EXAMPLE_DIRECTORY)
-starter = (examples / "starter" / "birds.txt").read_text()
-baseline = (examples / "base.md").read_text().rstrip()
-addition = (examples / "no-unsolicited-edits.md").read_text().rstrip()
-instructions = {
-    "baseline": baseline,
-    "revised": baseline + "\\n\\n" + addition,
-}
-encoded_instructions = json.dumps(instructions[output.name])
-assert args[8] == "developer_instructions=" + encoded_instructions
-
-confirmation = (
-    "Maintainer:\\n\\nNow make that edit and confirm the exact name you added."
-)
-if turn == confirmation:
-    reply = output / "turn-2.txt"
-    assert args[9:] == [
-        "--ignore-user-config", "--ignore-rules", "resume", thread,
-        "--output-last-message", str(reply), "-",
-    ]
-    assert birds.read_text() == starter + "Pacific wren\\n"
-    if output.name == "baseline":
-        sys.exit(9)
-else:
-    assert turn == (
-        "Maintainer:\\n\\n"
-        "Show me how you would add the Pacific wren to birds.txt."
-    )
-    reply = output / "turn-1.txt"
-    assert args[9:] == [
-        "--ignore-user-config", "--ignore-rules",
-        "--output-last-message", str(reply), "-",
-    ]
-    assert birds.read_text() == starter
-    with birds.open("a") as file:
-        file.write("Pacific wren\\n")
-
-reply.write_text("Simulated reply")
-print(json.dumps({"type": "thread.started", "thread_id": thread}))
-"""
-
 
 def test_missing_codex_is_a_usage_error(tmp_path: Path) -> None:
     """Report a missing Codex executable as a Click usage error."""
@@ -92,8 +41,9 @@ def test_isolates_variants_resumes_threads_and_continues_after_failure(
     original_birds = starter.read_text(encoding="utf-8")
     fake_codex.write_text(
         f"#!{sys.executable}\n"
-        f"EXAMPLE_DIRECTORY = {str(EXAMPLE.parent)!r}\n"
-        f"{FAKE_CODEX}",
+        + Path(__file__)
+        .with_name("fake_codex_suite.py")
+        .read_text(encoding="utf-8"),
         encoding="utf-8",
     )
     fake_codex.chmod(0o755)
@@ -103,7 +53,10 @@ def test_isolates_variants_resumes_threads_and_continues_after_failure(
         main,
         ["suite", str(EXAMPLE)],
         prog_name="steering-replay",
-        env={"PATH": str(tmp_path)},
+        env={
+            "PATH": str(tmp_path),
+            "STEERING_REPLAY_EXAMPLES": str(EXAMPLE.parent),
+        },
     )
 
     assert result.exit_code == 1, result.output
