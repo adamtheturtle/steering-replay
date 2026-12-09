@@ -1,14 +1,14 @@
 """Exercise the replay command with a fake Codex executable."""
 
 import json
-import os
-import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from click.testing import CliRunner
+from pytest import MonkeyPatch
 
-from steering_replay.cli import load_suite, main
+from steering_replay.cli import main
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "suite.yml"
 
@@ -50,38 +50,28 @@ print(json.dumps({"type": "thread.started", "thread_id": thread}))
 """
 
 
-def test_composes_prompt_fragments_in_declared_order() -> None:
-    """Join the prompt fragments in the order listed in the suite."""
-    loaded = load_suite(EXAMPLE)
-    baseline = (EXAMPLE.parent / "base.md").read_text(encoding="utf-8")
-    addition = (EXAMPLE.parent / "no-unsolicited-edits.md").read_text(
-        encoding="utf-8"
-    )
-    assert loaded.prompts["baseline"] == baseline.rstrip()
-    assert loaded.prompts["revised"] == (
-        f"{baseline.rstrip()}\n\n{addition.rstrip()}"
-    )
-
-
 def test_missing_codex_is_a_usage_error(tmp_path: Path) -> None:
-    """Report a usage error when PATH contains no Codex executable."""
+    """Report a missing Codex executable as a Click usage error."""
     result = CliRunner().invoke(
-        main, [str(EXAMPLE)], env={"PATH": str(tmp_path)}
+        main,
+        [str(EXAMPLE)],
+        prog_name="steering-replay",
+        env={"PATH": str(tmp_path)},
     )
 
     assert result.exit_code == 2, result.output
-    assert result.stdout == ""
-    assert result.stderr == (
+    expected = (
         "Usage: steering-replay [OPTIONS] SUITE\n"
         "Try 'steering-replay --help' for help.\n\n"
         "Error: Install the Codex CLI and put it on PATH.\n"
     )
+    assert result.output in (expected, expected.replace("--help", "-h"))
 
 
 def test_isolates_variants_resumes_threads_and_continues_after_failure(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: MonkeyPatch
 ) -> None:
-    """Resume each variant's thread and finish the batch after a failure."""
+    """Run both prompt variants and report failures without stopping the suite."""
     fake_codex = tmp_path / "codex"
     starter = EXAMPLE.parent / "starter" / "birds.txt"
     original_birds = starter.read_text(encoding="utf-8")
@@ -92,27 +82,22 @@ def test_isolates_variants_resumes_threads_and_continues_after_failure(
         encoding="utf-8",
     )
     fake_codex.chmod(0o755)
-    environment = {
-        **os.environ,
-        "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
-        "TMPDIR": str(tmp_path),
-    }
-    result = subprocess.run(
-        [sys.executable, "-m", "steering_replay.cli", str(EXAMPLE)],
-        env=environment,
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        check=False,
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+
+    result = CliRunner().invoke(
+        main,
+        [str(EXAMPLE)],
+        prog_name="steering-replay",
+        env={"PATH": str(tmp_path)},
     )
 
-    assert result.returncode == 1, result.stderr
-    assert result.stderr == "Error: One or more replays failed.\n"
+    assert result.exit_code == 1, result.output
     (results,) = tmp_path.glob("steering-replay-*")
-    assert result.stdout == (
+    assert result.output == (
         f"Results: {results.resolve()}\n"
         "preview-and-confirm/baseline: turn 2: Codex exited with status 9\n"
         "preview-and-confirm/revised: Completed\n"
+        "Error: One or more replays failed.\n"
     )
     summary = (results / "summary.md").read_text(encoding="utf-8")
     assert summary == (

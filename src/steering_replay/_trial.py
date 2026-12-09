@@ -16,8 +16,8 @@ from zipfile import ZipFile
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from steering_replay.batch import Scenario, replay_batch
-from steering_replay.replay import Turn
+from steering_replay._batch import Scenario, replay_batch
+from steering_replay._replay import Turn
 
 Text = Annotated[str, StringConstraints(min_length=1)]
 

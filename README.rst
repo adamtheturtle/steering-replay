@@ -15,8 +15,6 @@ Install Python 3.11 or later and sign in to the `Codex CLI <https://learn.chatgp
 Use the `example suite <https://github.com/adamtheturtle/steering-replay/tree/main/examples>`_ to define prompt variants, conversations, and optional starter files.
 Open ``summary.md`` in the printed results directory to find each conversation and final workspace.
 
-Python callers can use ``steering_replay.replay_conversation`` with ``steering_replay.Turn`` objects.
-
 .. |CI| image:: https://github.com/adamtheturtle/steering-replay/actions/workflows/ci.yml/badge.svg
    :target: https://github.com/adamtheturtle/steering-replay/actions/workflows/ci.yml
    :alt: CI status
