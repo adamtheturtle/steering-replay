@@ -12,3 +12,8 @@ Options:
   --speaker ROLE[=LABEL]  Map a scenario role to a label, or leave it
                           unlabelled.
   -h, --help              Show this message and exit.
+
+Constraints:
+  {--baseline}                all required if --baseline-only is set
+  {--configured}              all required if --baseline-only is not set
+  {--starter, --starter-zip}  mutually exclusive

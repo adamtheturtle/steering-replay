@@ -10,7 +10,9 @@ from typing import Annotated
 from zipfile import BadZipFile
 
 import click
+import cloup
 import yaml
+from cloup.constraints import If, IsSet, mutually_exclusive, require_all
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from steering_replay import _batch, _replay, _trial
@@ -55,7 +57,7 @@ def _load_suite(path: Path) -> _LoadedSuite:
     return _LoadedSuite(suite=suite, prompts=prompts)
 
 
-@click.group(
+@cloup.group(
     "steering-replay",
     context_settings={"help_option_names": ["-h", "--help"]},
 )
@@ -115,7 +117,16 @@ def _run_suite(suite_path: Path) -> None:
 _PROMPT_FILE = click.Path(exists=True, dir_okay=False, path_type=Path)
 
 
-@main.command("try")
+@main.command("try", show_constraints=True)
+@cloup.constraint(
+    If("baseline_only", then=require_all),
+    ["baseline"],
+)
+@cloup.constraint(
+    If(~IsSet("baseline_only"), then=require_all),
+    ["configured"],
+)
+@cloup.constraint(mutually_exclusive, ["starter", "starter_zip"])
 @click.option(
     "--configured", type=_PROMPT_FILE, help="Configured prompt file."
 )
@@ -145,16 +156,6 @@ def _run_trial(  # noqa: PLR0913 - One parameter per Click option.
     speaker: tuple[str, ...],
 ) -> None:
     """Run a trial from prompt files and optional scenarios."""
-    if baseline_only and baseline is None:
-        message = "--baseline is required with --baseline-only."
-        raise click.UsageError(message)
-    if not baseline_only and configured is None:
-        message = "--configured is required for this trial."
-        raise click.UsageError(message)
-    if starter is not None and starter_zip is not None:
-        message = "--starter and --starter-zip are mutually exclusive."
-        raise click.UsageError(message)
-
     speakers: dict[str, str | None] = {}
     for mapping in speaker:
         role, _, label = mapping.partition("=")

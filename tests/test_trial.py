@@ -14,16 +14,55 @@ from steering_replay.cli import main
 _USAGE_ERROR = 2
 
 
-def test_baseline_only_requires_a_baseline_file() -> None:
+@pytest.mark.parametrize(
+    ("options", "error"),
+    [
+        (
+            ["--baseline-only"],
+            "when --baseline-only is set, --baseline is required",
+        ),
+        (
+            [],
+            "when --baseline-only is not set, --configured is required",
+        ),
+    ],
+)
+def test_requires_the_selected_prompt(options: list[str], error: str) -> None:
     """Report missing trial options as a Click usage error."""
-    result = CliRunner().invoke(main, ["try", "--baseline-only"])
+    result = CliRunner().invoke(main, ["try", *options])
     assert result.exit_code == _USAGE_ERROR, result.output
     expected = (
         "Usage: steering-replay try [OPTIONS]\n"
         "Try 'steering-replay try --help' for help.\n\n"
-        "Error: --baseline is required with --baseline-only.\n"
+        f"Error: {error}\n"
     )
     assert result.output in (expected, expected.replace("--help", "-h"))
+
+
+def test_starter_options_are_mutually_exclusive(tmp_path: Path) -> None:
+    """Reject a trial with both a starter directory and a ZIP."""
+    prompt = tmp_path / "prompt.txt"
+    prompt.touch()
+    archive = tmp_path / "starter.zip"
+    archive.touch()
+    result = CliRunner().invoke(
+        main,
+        [
+            "try",
+            "--configured",
+            str(prompt),
+            "--starter",
+            str(tmp_path),
+            "--starter-zip",
+            str(archive),
+        ],
+    )
+    assert result.exit_code == _USAGE_ERROR, result.output
+    assert result.output.endswith(
+        "Error: the following parameters are mutually exclusive:\n"
+        "  --starter\n"
+        "  --starter-zip\n\n"
+    )
 
 
 def test_runs_batch_and_interactive_from_the_same_zip(
