@@ -7,12 +7,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from tempfile import mkdtemp
 from typing import Annotated
+from zipfile import BadZipFile
 
 import click
+import cloup
 import yaml
+from cloup.constraints import If, IsSet, mutually_exclusive, require_all
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from steering_replay import _batch, _replay
+from steering_replay import _batch, _replay, _trial
 
 _Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]*$")]
 _Text = Annotated[str, StringConstraints(min_length=1)]
@@ -54,9 +57,15 @@ def _load_suite(path: Path) -> _LoadedSuite:
     return _LoadedSuite(suite=suite, prompts=prompts)
 
 
-@click.command(
-    "steering-replay", context_settings={"help_option_names": ["-h", "--help"]}
+@cloup.group(
+    "steering-replay",
+    context_settings={"help_option_names": ["-h", "--help"]},
 )
+def main() -> None:
+    """Compare Codex conversations across prompt variants."""
+
+
+@main.command("suite")
 @click.argument(
     "suite_path",
     metavar="SUITE",
@@ -64,8 +73,8 @@ def _load_suite(path: Path) -> _LoadedSuite:
         exists=True, dir_okay=False, resolve_path=True, path_type=Path
     ),
 )
-def main(suite_path: Path) -> None:
-    """Compare Codex conversations across prompt variants.
+def _run_suite(suite_path: Path) -> None:
+    """Replay the prompt variants and scenarios defined in SUITE.
 
     SUITE is a YAML file with variants and scenarios.
     """
@@ -103,6 +112,79 @@ def main(suite_path: Path) -> None:
     if not completed:
         msg = "One or more replays failed."
         raise click.ClickException(msg)
+
+
+_PROMPT_FILE = click.Path(exists=True, dir_okay=False, path_type=Path)
+
+
+@main.command("try", show_constraints=True)
+@cloup.constraint(
+    If("baseline_only", then=require_all),
+    ["baseline"],
+)
+@cloup.constraint(
+    If(~IsSet("baseline_only"), then=require_all),
+    ["configured"],
+)
+@cloup.constraint(mutually_exclusive, ["starter", "starter_zip"])
+@click.option(
+    "--configured", type=_PROMPT_FILE, help="Configured prompt file."
+)
+@click.option("--baseline", type=_PROMPT_FILE, help="Baseline prompt file.")
+@click.option("--baseline-only", is_flag=True)
+@click.option(
+    "--starter",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="Starter directory.",
+)
+@click.option("--starter-zip", type=_PROMPT_FILE, help="Starter ZIP.")
+@click.option("--scenario", type=_PROMPT_FILE, multiple=True)
+@click.option(
+    "--speaker",
+    multiple=True,
+    metavar="ROLE[=LABEL]",
+    help="Map a scenario role to a label, or leave it unlabelled.",
+)
+def _run_trial(  # noqa: PLR0913 - One parameter per Click option.
+    *,
+    configured: Path | None,
+    baseline: Path | None,
+    baseline_only: bool,
+    starter: Path | None,
+    starter_zip: Path | None,
+    scenario: tuple[Path, ...],
+    speaker: tuple[str, ...],
+) -> None:
+    """Run a trial from prompt files and optional scenarios."""
+    speakers: dict[str, str | None] = {}
+    for mapping in speaker:
+        role, _, label = mapping.partition("=")
+        if not role or role in speakers:
+            message = f"Each speaker must name a distinct role: {mapping!r}"
+            raise click.BadParameter(message, param_hint="--speaker")
+        speakers[role] = label or None
+
+    try:
+        status = _trial.try_prompt(
+            _trial.PromptTarget(
+                configured=_read_prompt(configured),
+                baseline=_read_prompt(baseline),
+                starter_zip=starter_zip.read_bytes() if starter_zip else None,
+            ),
+            baseline_only=baseline_only,
+            starter=starter,
+            scenario_paths=scenario,
+            speakers=speakers,
+        )
+    except (OSError, ValueError, BadZipFile) as error:
+        raise click.UsageError(str(error)) from error
+    if status:
+        click.get_current_context().exit(status)
+
+
+def _read_prompt(path: Path | None) -> str | None:
+    """Read a UTF-8 prompt, preserving its line endings."""
+    return (path.read_bytes().decode("utf-8") or None) if path else None
 
 
 if __name__ == "__main__":
