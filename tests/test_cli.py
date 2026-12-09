@@ -15,8 +15,6 @@ FAKE_CODEX = """import json
 import sys
 from pathlib import Path
 
-from steering_replay.cli import load_suite
-
 args = sys.argv[1:]
 workspace = Path.cwd()
 instructions = next(arg for arg in args if arg.startswith("developer_instructions="))

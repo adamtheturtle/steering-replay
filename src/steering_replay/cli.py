@@ -13,7 +13,8 @@ from typing import Annotated
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from steering_replay import Turn, replay_conversation
+from steering_replay.batch import Scenario, replay_batch
+from steering_replay.replay import Turn
 
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]*$")]
 Text = Annotated[str, StringConstraints(min_length=1)]
@@ -81,43 +82,19 @@ def main() -> int:
         parser.error("Install the Codex CLI and put it on PATH.")
 
     results = Path(mkdtemp(prefix="steering-replay-")).resolve()
-    print(f"Results: {results}", flush=True)
     shutil.copyfile(suite_path, results / "suite.yml")
-    failed = False
-    summary = ["| Scenario | Variant | Replay |", "| --- | --- | --- |"]
-    for scenario, turns in suite.scenarios.items():
-        for variant, instructions in loaded.prompts.items():
-            relative = Path(scenario) / variant
-            output = results / relative
-            output.mkdir(parents=True)
-            workspace = output / "workspace"
-            try:
-                if starter is None:
-                    workspace.mkdir()
-                else:
-                    shutil.copytree(starter, workspace, symlinks=True)
-                (output / "prompt.txt").write_text(
-                    instructions, encoding="utf-8"
-                )
-                error = replay_conversation(
-                    codex=codex,
-                    workspace=workspace,
-                    output=output,
-                    instructions=instructions,
-                    turns=turns,
-                )
-            except (OSError, ValueError) as exception:
-                error = str(exception)
-            status = "Failed" if error is not None else "Completed"
-            summary.append(
-                f"| {scenario} | [{variant}]({relative.as_posix()}/) | {status} |"
-            )
-            print(f"{scenario}/{variant}: {error or status}", flush=True)
-            failed |= error is not None
-    (results / "summary.md").write_text(
-        "\n".join(summary) + "\n", encoding="utf-8"
+    return int(
+        not replay_batch(
+            codex=codex,
+            results=results,
+            prompts=loaded.prompts,
+            scenarios={
+                name: Scenario(name=name, turns=turns)
+                for name, turns in suite.scenarios.items()
+            },
+            starter=starter,
+        )
     )
-    return int(failed)
 
 
 if __name__ == "__main__":
