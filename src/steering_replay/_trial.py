@@ -5,12 +5,11 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
 from tempfile import mkdtemp
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 from zipfile import ZipFile
 
 import yaml
@@ -18,6 +17,9 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from steering_replay._batch import Scenario, replay_batch
 from steering_replay._replay import Turn
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 Text = Annotated[str, StringConstraints(min_length=1)]
 
@@ -54,9 +56,11 @@ def _load_scenario(path: Path, speakers: Mapping[str, str | None]) -> Scenario:
             for turn in scenario.turns
         ]
     except (ValueError, yaml.YAMLError) as error:
-        raise ValueError(f"{path}: {error}") from error
+        msg = f"{path}: {error}"
+        raise ValueError(msg) from error
     except KeyError as error:
-        raise ValueError(f"{path}: unknown role {error.args[0]!r}") from error
+        msg = f"{path}: unknown role {error.args[0]!r}"
+        raise ValueError(msg) from error
     return Scenario(name=path.name, turns=turns, source=path)
 
 
@@ -75,12 +79,12 @@ def try_prompt(
     """
     codex = shutil.which("codex")
     if codex is None:
-        raise ValueError(
-            "Install the Codex CLI and make sure codex is on PATH."
-        )
+        msg = "Install the Codex CLI and make sure codex is on PATH."
+        raise ValueError(msg)
     selected = target.baseline if baseline_only else target.configured
     if selected is None:
-        raise ValueError("No developer instructions are configured.")
+        msg = "No developer instructions are configured."
+        raise ValueError(msg)
     scenarios = {
         f"scenario-{number}"
         if len(scenario_paths) > 1
@@ -113,9 +117,11 @@ def try_prompt(
             )
         )
 
-    print(f"Codex workspace: {workspace}", flush=True)
+    # Show the workspace before launching the interactive session.
+    print(f"Codex workspace: {workspace}", flush=True)  # noqa: T201
     instructions = json.dumps(selected, ensure_ascii=False)
-    return subprocess.run(
+    # Invoke the Codex executable discovered on PATH.
+    return subprocess.run(  # noqa: S603
         [
             codex,
             "-C",

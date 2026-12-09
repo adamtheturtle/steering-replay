@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from steering_replay._replay import Turn, replay_conversation
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 
 @dataclass(frozen=True)
@@ -22,11 +25,12 @@ class Scenario:
 
 def _component(name: str) -> str:
     if name in {"", ".", ".."} or Path(name).name != name:
-        raise ValueError(f"Expected a directory name, got {name!r}")
+        msg = f"Expected a directory name, got {name!r}"
+        raise ValueError(msg)
     return name
 
 
-def replay_batch(
+def replay_batch(  # noqa: PLR0913
     *,
     codex: str,
     results: Path,
@@ -41,7 +45,8 @@ def replay_batch(
     standalone scenario directly to the results directory. Return whether
     every variant completed.
     """
-    print(f"Results: {results}", flush=True)
+    # Flush progress as each replay can take a while.
+    print(f"Results: {results}", flush=True)  # noqa: T201
     completed = True
     summary = ["| Scenario | Variant | Replay |", "| --- | --- | --- |"]
     for directory, scenario in scenarios.items():
@@ -79,7 +84,7 @@ def replay_batch(
             name = " ".join(scenario.name.split()).replace("|", r"\|")
             status = "Completed" if success else "Failed"
             summary.append(f"| {name} | [{variant}]({relative}/) | {status} |")
-            print(f"{relative}: {error or status}", flush=True)
+            print(f"{relative}: {error or status}", flush=True)  # noqa: T201
         (target / "results.json").write_text(
             json.dumps(status_by_variant, indent=2) + "\n", encoding="utf-8"
         )

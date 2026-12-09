@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [lint, types]
+        group: [lint-pre-commit, lint-pre-push]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -30,7 +30,7 @@ jobs:
       - name: Run prek group
         env:
           PREK_GROUP: ${{ matrix.group }}
-        run: uv run --locked prek run --all-files --group "$PREK_GROUP" --verbose
+        run: uv run --locked prek run --all-files --no-fail-fast --group "$PREK_GROUP" --verbose
 
   completion-lint:
     needs: build

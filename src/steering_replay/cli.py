@@ -74,17 +74,19 @@ def main(suite_path: Path) -> None:
         suite = loaded.suite
         starter = (
             (suite_path.parent / suite.starter).resolve()
-            if suite.starter
+            if suite.starter is not None
             else None
         )
         if starter is not None and not starter.is_dir():
-            raise ValueError(f"starter directory does not exist: {starter}")
+            msg = f"starter directory does not exist: {starter}"
+            raise click.UsageError(msg)
     except (OSError, ValueError, yaml.YAMLError) as error:
         raise click.UsageError(str(error)) from error
 
     codex = shutil.which("codex")
     if codex is None:
-        raise click.UsageError("Install the Codex CLI and put it on PATH.")
+        msg = "Install the Codex CLI and put it on PATH."
+        raise click.UsageError(msg)
 
     results = Path(mkdtemp(prefix="steering-replay-")).resolve()
     shutil.copyfile(suite_path, results / "suite.yml")
@@ -99,7 +101,8 @@ def main(suite_path: Path) -> None:
         starter=starter,
     )
     if not completed:
-        raise click.ClickException("One or more replays failed.")
+        msg = "One or more replays failed."
+        raise click.ClickException(msg)
 
 
 if __name__ == "__main__":
