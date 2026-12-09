@@ -29,8 +29,6 @@ Repeat ``--scenario`` to run several files.
 A speaker without a label is unlabelled.
 Omit scenarios to start an interactive session, or pass ``--baseline-only`` to select only the baseline.
 
-Python callers can use ``steering_replay.replay_conversation`` with ``steering_replay.Turn`` objects.
-
 .. |CI| image:: https://github.com/adamtheturtle/steering-replay/actions/workflows/ci.yml/badge.svg
    :target: https://github.com/adamtheturtle/steering-replay/actions/workflows/ci.yml
    :alt: CI status
