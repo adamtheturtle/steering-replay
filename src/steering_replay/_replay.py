@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
@@ -31,14 +32,21 @@ class Turn(BaseModel):
         return f"{self.speaker}:\n\n{self.text}"
 
 
-def replay_conversation(  # noqa: PLR0913
+@dataclass(frozen=True)
+class Codex:
+    """A Codex executable and its replay configuration policy."""
+
+    executable: str
+    use_user_config: bool = False
+
+
+def replay_conversation(
     *,
-    codex: str,
+    codex: Codex,
     workspace: Path,
     output: Path,
     instructions: str,
     turns: Sequence[Turn],
-    use_user_config: bool = False,
 ) -> str | None:
     """Replay turns in an existing workspace and save artifacts to output.
 
@@ -47,7 +55,7 @@ def replay_conversation(  # noqa: PLR0913
     """
     encoded_instructions = json.dumps(instructions, ensure_ascii=False)
     command = [
-        codex,
+        codex.executable,
         "exec",
         "--skip-git-repo-check",
         "--json",
@@ -58,7 +66,7 @@ def replay_conversation(  # noqa: PLR0913
         "-c",
         f"developer_instructions={encoded_instructions}",
     ]
-    if not use_user_config:
+    if not codex.use_user_config:
         command.extend(("--ignore-user-config", "--ignore-rules"))
     thread = None
     with (
