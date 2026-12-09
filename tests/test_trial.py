@@ -1,10 +1,11 @@
-"""Check manifest adapters can delegate workspace setup and scenario replay."""
+"""Check workspace setup and scenario replay from prepared inputs."""
 
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+from zipfile import ZipFile
 
 FAKE_CODEX = """
 import json
@@ -27,26 +28,9 @@ else:
     print(json.dumps({"type": "thread.started", "thread_id": "test-thread"}))
 """
 
-RUN_TRIAL = """
-from io import BytesIO
-from pathlib import Path
-from zipfile import ZipFile
-
-from steering_replay import PromptTarget, try_prompt
-
-archive = BytesIO()
-with ZipFile(archive, "w") as zip_file:
-    zip_file.writestr("message.txt", "starter")
-target = PromptTarget(configured="configured", baseline="baseline", starter_zip=archive.getvalue())
-scenario = Path("scenario.yml")
-assert try_prompt(target, baseline_only=False, starter=None,
-                  scenario_paths=[scenario, scenario], speakers={"host": "Host", "guest": None}) == 0
-assert try_prompt(target, baseline_only=True, starter=None, scenario_paths=[], speakers={}) == 0
-"""
-
 
 def test_runs_batch_and_interactive_from_the_same_zip(tmp_path: Path) -> None:
-    """Use the public API with rendered prompts, a ZIP, and custom roles."""
+    """Use the CLI with rendered prompts, a ZIP, and custom roles."""
     fake_codex = tmp_path / "codex"
     fake_codex.write_text(
         f"#!{sys.executable}\n{FAKE_CODEX}", encoding="utf-8"
@@ -63,14 +47,47 @@ turns:
 """,
         encoding="utf-8",
     )
-    result = subprocess.run(
-        [sys.executable, "-c", RUN_TRIAL],
+    (tmp_path / "configured.txt").write_text("configured", encoding="utf-8")
+    (tmp_path / "baseline.txt").write_text("baseline", encoding="utf-8")
+    with ZipFile(tmp_path / "starter.zip", "w") as archive:
+        archive.writestr("message.txt", "starter")
+    command = [
+        sys.executable,
+        "-m",
+        "steering_replay.cli",
+        "try",
+        "--baseline",
+        "baseline.txt",
+        "--starter-zip",
+        "starter.zip",
+    ]
+    env = {
+        **os.environ,
+        "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+        "TMPDIR": str(tmp_path),
+    }
+    subprocess.run(
+        [
+            *command,
+            "--configured",
+            "configured.txt",
+            "--scenario",
+            scenario.name,
+            "--scenario",
+            scenario.name,
+            "--speaker",
+            "host=Host",
+            "--speaker",
+            "guest",
+        ],
         cwd=tmp_path,
-        env={
-            **os.environ,
-            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
-            "TMPDIR": str(tmp_path),
-        },
+        env=env,
+        check=True,
+    )
+    result = subprocess.run(
+        [*command, "--baseline-only"],
+        cwd=tmp_path,
+        env=env,
         capture_output=True,
         text=True,
         check=True,
