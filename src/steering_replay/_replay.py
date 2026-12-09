@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-from collections.abc import Sequence
-from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from pathlib import Path
 
 Text = Annotated[str, StringConstraints(min_length=1)]
 
@@ -29,7 +31,7 @@ class Turn(BaseModel):
         return f"{self.speaker}:\n\n{self.text}"
 
 
-def replay_conversation(
+def replay_conversation(  # noqa: PLR0913
     *,
     codex: str,
     workspace: Path,
@@ -43,6 +45,7 @@ def replay_conversation(
     Use an empty output directory for each replay. Return an error message if
     Codex fails to complete a turn, or None when all turns complete.
     """
+    encoded_instructions = json.dumps(instructions, ensure_ascii=False)
     command = [
         codex,
         "exec",
@@ -53,7 +56,7 @@ def replay_conversation(
         "-c",
         'approval_policy="never"',
         "-c",
-        f"developer_instructions={json.dumps(instructions, ensure_ascii=False)}",
+        f"developer_instructions={encoded_instructions}",
     ]
     if not use_user_config:
         command.extend(("--ignore-user-config", "--ignore-rules"))
@@ -75,7 +78,8 @@ def replay_conversation(
             arguments += ["--output-last-message", str(reply), "-"]
             log_path = output / f"turn-{number}.log"
             with log_path.open("wb") as log:
-                result = subprocess.run(
+                # The caller resolves the Codex executable.
+                result = subprocess.run(  # noqa: S603
                     arguments,
                     cwd=workspace,
                     input=turn.message(),
@@ -92,7 +96,10 @@ def replay_conversation(
             )
             conversation.write(f"## Turn {number}\n\n{turn.message()}\n\n")
             if result.returncode:
-                return f"turn {number}: Codex exited with status {result.returncode}"
+                return (
+                    f"turn {number}: Codex exited with status "
+                    f"{result.returncode}"
+                )
             if not reply.is_file():
                 return f"turn {number}: Codex produced no final reply"
             conversation.write(
