@@ -12,37 +12,36 @@ import click
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from steering_replay.batch import Scenario, replay_batch
-from steering_replay.replay import Turn
+from steering_replay import _batch, _replay
 
-Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]*$")]
-Text = Annotated[str, StringConstraints(min_length=1)]
+_Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]*$")]
+_Text = Annotated[str, StringConstraints(min_length=1)]
 
 
-class Suite(BaseModel):
+class _Suite(BaseModel):
     """The variants, scripted conversations, and starter for a replay batch."""
 
     model_config = ConfigDict(extra="forbid")
 
-    starter: Text | None = None
-    variants: Annotated[dict[Slug, list[Text]], Field(min_length=1)]
+    starter: _Text | None = None
+    variants: Annotated[dict[_Slug, list[_Text]], Field(min_length=1)]
     scenarios: Annotated[
-        dict[Slug, Annotated[list[Turn], Field(min_length=1)]],
+        dict[_Slug, Annotated[list[_replay.Turn], Field(min_length=1)]],
         Field(min_length=1),
     ]
 
 
 @dataclass(frozen=True)
-class LoadedSuite:
+class _LoadedSuite:
     """A validated suite with its assembled prompt variants."""
 
-    suite: Suite
+    suite: _Suite
     prompts: dict[str, str]
 
 
-def load_suite(path: Path) -> LoadedSuite:
+def _load_suite(path: Path) -> _LoadedSuite:
     """Read a suite and resolve its prompt files."""
-    suite = Suite.model_validate(
+    suite = _Suite.model_validate(
         yaml.safe_load(path.read_text(encoding="utf-8"))
     )
     prompts = {
@@ -52,7 +51,7 @@ def load_suite(path: Path) -> LoadedSuite:
         )
         for name, files in suite.variants.items()
     }
-    return LoadedSuite(suite=suite, prompts=prompts)
+    return _LoadedSuite(suite=suite, prompts=prompts)
 
 
 @click.command(
@@ -71,7 +70,7 @@ def main(suite_path: Path) -> None:
     SUITE is a YAML file with variants and scenarios.
     """
     try:
-        loaded = load_suite(suite_path)
+        loaded = _load_suite(suite_path)
         suite = loaded.suite
         starter = (
             (suite_path.parent / suite.starter).resolve()
@@ -89,12 +88,12 @@ def main(suite_path: Path) -> None:
 
     results = Path(mkdtemp(prefix="steering-replay-")).resolve()
     shutil.copyfile(suite_path, results / "suite.yml")
-    completed = replay_batch(
+    completed = _batch.replay_batch(
         codex=codex,
         results=results,
         prompts=loaded.prompts,
         scenarios={
-            name: Scenario(name=name, turns=turns)
+            name: _batch.Scenario(name=name, turns=turns)
             for name, turns in suite.scenarios.items()
         },
         starter=starter,

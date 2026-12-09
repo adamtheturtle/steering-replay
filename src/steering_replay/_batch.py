@@ -8,7 +8,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from steering_replay.replay import Turn, replay_conversation
+from steering_replay._replay import Turn, replay_conversation
 
 
 @dataclass(frozen=True)
