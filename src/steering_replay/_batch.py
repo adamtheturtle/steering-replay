@@ -8,10 +8,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import click
+
 from steering_replay._replay import Turn, replay_conversation
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+
+    from steering_replay._replay import Codex
 
 
 @dataclass(frozen=True)
@@ -30,14 +34,13 @@ def _component(name: str) -> str:
     return name
 
 
-def replay_batch(  # noqa: PLR0913
+def replay_batch(
     *,
-    codex: str,
+    codex: Codex,
     results: Path,
     prompts: Mapping[str, str],
     scenarios: Mapping[str, Scenario],
     starter: Path | None = None,
-    use_user_config: bool = False,
 ) -> bool:
     """Replay all variants and save their artifacts in an existing directory.
 
@@ -45,8 +48,7 @@ def replay_batch(  # noqa: PLR0913
     standalone scenario directly to the results directory. Return whether
     every variant completed.
     """
-    # Flush progress as each replay can take a while.
-    print(f"Results: {results}", flush=True)  # noqa: T201
+    click.echo(f"Results: {results}", color=True)
     completed = True
     summary = ["| Scenario | Variant | Replay |", "| --- | --- | --- |"]
     for directory, scenario in scenarios.items():
@@ -73,7 +75,6 @@ def replay_batch(  # noqa: PLR0913
                     output=output,
                     instructions=instructions,
                     turns=scenario.turns,
-                    use_user_config=use_user_config,
                 )
             except (OSError, ValueError) as exception:
                 error = str(exception)
@@ -84,7 +85,7 @@ def replay_batch(  # noqa: PLR0913
             name = " ".join(scenario.name.split()).replace("|", r"\|")
             status = "Completed" if success else "Failed"
             summary.append(f"| {name} | [{variant}]({relative}/) | {status} |")
-            print(f"{relative}: {error or status}", flush=True)  # noqa: T201
+            click.echo(f"{relative}: {error or status}", color=True)
         (target / "results.json").write_text(
             json.dumps(status_by_variant, indent=2) + "\n", encoding="utf-8"
         )

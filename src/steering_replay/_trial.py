@@ -12,11 +12,12 @@ from tempfile import mkdtemp
 from typing import TYPE_CHECKING, Annotated
 from zipfile import ZipFile
 
+import click
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from steering_replay._batch import Scenario, replay_batch
-from steering_replay._replay import Turn
+from steering_replay._replay import Codex, Turn
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -108,17 +109,16 @@ def try_prompt(
             prompts["configured"] = selected
         return int(
             not replay_batch(
-                codex=codex,
+                codex=Codex(executable=codex, use_user_config=True),
                 results=results,
                 prompts=prompts,
                 scenarios=scenarios,
                 starter=workspace,
-                use_user_config=True,
             )
         )
 
     # Show the workspace before launching the interactive session.
-    print(f"Codex workspace: {workspace}", flush=True)  # noqa: T201
+    click.echo(f"Codex workspace: {workspace}", color=True)
     instructions = json.dumps(selected, ensure_ascii=False)
     # Invoke the Codex executable discovered on PATH.
     return subprocess.run(  # noqa: S603
