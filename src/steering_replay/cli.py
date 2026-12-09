@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import argparse
 import shutil
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import mkdtemp
 from typing import Annotated
 
+import click
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -56,14 +55,21 @@ def load_suite(path: Path) -> LoadedSuite:
     return LoadedSuite(suite=suite, prompts=prompts)
 
 
-def main() -> int:
-    """Run the requested suite and return its exit status."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "suite", type=Path, help="YAML file with variants and scenarios"
-    )
-    args = parser.parse_args()
-    suite_path = args.suite.resolve()
+@click.command(
+    "steering-replay", context_settings={"help_option_names": ["-h", "--help"]}
+)
+@click.argument(
+    "suite_path",
+    metavar="SUITE",
+    type=click.Path(
+        exists=True, dir_okay=False, resolve_path=True, path_type=Path
+    ),
+)
+def main(suite_path: Path) -> None:
+    """Compare Codex conversations across prompt variants.
+
+    SUITE is a YAML file with variants and scenarios.
+    """
     try:
         loaded = load_suite(suite_path)
         suite = loaded.suite
@@ -75,27 +81,27 @@ def main() -> int:
         if starter is not None and not starter.is_dir():
             raise ValueError(f"starter directory does not exist: {starter}")
     except (OSError, ValueError, yaml.YAMLError) as error:
-        parser.error(str(error))
+        raise click.UsageError(str(error)) from error
 
     codex = shutil.which("codex")
     if codex is None:
-        parser.error("Install the Codex CLI and put it on PATH.")
+        raise click.UsageError("Install the Codex CLI and put it on PATH.")
 
     results = Path(mkdtemp(prefix="steering-replay-")).resolve()
     shutil.copyfile(suite_path, results / "suite.yml")
-    return int(
-        not replay_batch(
-            codex=codex,
-            results=results,
-            prompts=loaded.prompts,
-            scenarios={
-                name: Scenario(name=name, turns=turns)
-                for name, turns in suite.scenarios.items()
-            },
-            starter=starter,
-        )
+    completed = replay_batch(
+        codex=codex,
+        results=results,
+        prompts=loaded.prompts,
+        scenarios={
+            name: Scenario(name=name, turns=turns)
+            for name, turns in suite.scenarios.items()
+        },
+        starter=starter,
     )
+    if not completed:
+        raise click.ClickException("One or more replays failed.")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
