@@ -19,36 +19,68 @@ from pathlib import Path
 args = sys.argv[1:]
 if args[0] == "-C":
     assert (Path(args[1]) / "message.txt").read_text() == "starter"
-    assert 'developer_instructions="baseline"' in args
+    assert args[2:] == ["-s", "workspace-write", "-c", 'developer_instructions="baseline"']
 else:
-    assert Path("message.txt").read_text() == "starter"
+    workspace = Path.cwd()
+    output = workspace.parent
+    assert (workspace / "message.txt").read_text() == "starter"
     turn = sys.stdin.read()
-    if "resume" in args:
-        assert args[args.index("resume") + 1] == "test-thread"
-        assert turn == "Hello again."
+    if turn == "Hello again.":
+        reply = output / "turn-2.txt"
+        assert args[9:] == ["resume", "test-thread", "--output-last-message", str(reply), "-"]
     else:
         assert turn == "Host:\\n\\nSay hello."
-    Path(args[args.index("--output-last-message") + 1]).write_text("Hello.")
+        reply = output / "turn-1.txt"
+        assert args[9:] == ["--output-last-message", str(reply), "-"]
+    reply.write_text("Hello.")
     print(json.dumps({"type": "thread.started", "thread_id": "test-thread"}))
 """
 
 
 def test_trial_is_visible_in_click_help() -> None:
     """Expose the trial as a discoverable Click subcommand."""
-    result = CliRunner().invoke(main, ["--help"])
+    result = CliRunner().invoke(main, ["--help"], terminal_width=80)
     assert result.exit_code == 0, result.output
-    assert "Run a trial from prompt files" in result.output
+    assert result.stderr == ""
+    assert result.stdout == (
+        "Usage: steering-replay [OPTIONS] COMMAND [ARGS]...\n\n"
+        "  Compare Codex conversations across prompt variants.\n\n"
+        "Options:\n"
+        "  -h, --help  Show this message and exit.\n\n"
+        "Commands:\n"
+        "  suite  Replay the prompt variants and scenarios defined in SUITE.\n"
+        "  try    Run a trial from prompt files and optional scenarios.\n"
+    )
 
-    result = CliRunner().invoke(main, ["try", "-h"])
+    result = CliRunner().invoke(main, ["try", "-h"], terminal_width=80)
     assert result.exit_code == 0, result.output
-    assert "--starter-zip" in result.output
+    assert result.stderr == ""
+    assert result.stdout == (
+        "Usage: steering-replay try [OPTIONS]\n\n"
+        "  Run a trial from prompt files and optional scenarios.\n\n"
+        "Options:\n"
+        "  --configured FILE       Configured prompt file.\n"
+        "  --baseline FILE         Baseline prompt file.\n"
+        "  --baseline-only\n"
+        "  --starter DIRECTORY     Starter directory.\n"
+        "  --starter-zip FILE      Starter ZIP.\n"
+        "  --scenario FILE\n"
+        "  --speaker ROLE[=LABEL]  Map a scenario role to a label, or leave it\n"
+        "                          unlabelled.\n"
+        "  -h, --help              Show this message and exit.\n"
+    )
 
 
 def test_baseline_only_requires_a_baseline_file() -> None:
     """Report missing trial options as a Click usage error."""
     result = CliRunner().invoke(main, ["try", "--baseline-only"])
     assert result.exit_code == 2, result.output
-    assert "--baseline is required" in result.stderr
+    assert result.stdout == ""
+    assert result.stderr == (
+        "Usage: steering-replay try [OPTIONS]\n"
+        "Try 'steering-replay try --help' for help.\n\n"
+        "Error: --baseline is required with --baseline-only.\n"
+    )
 
 
 def test_runs_batch_and_interactive_from_the_same_zip(tmp_path: Path) -> None:
@@ -88,7 +120,7 @@ turns:
         "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
         "TMPDIR": str(tmp_path),
     }
-    subprocess.run(
+    batch = subprocess.run(
         [
             *command,
             "--configured",
@@ -104,6 +136,8 @@ turns:
         ],
         cwd=tmp_path,
         env=env,
+        capture_output=True,
+        text=True,
         check=True,
     )
     result = subprocess.run(
@@ -114,8 +148,20 @@ turns:
         text=True,
         check=True,
     )
-    assert "Codex workspace:" in result.stdout
+    (starter_file,) = tmp_path.glob("steering-replay-*/message.txt")
+    assert (
+        result.stdout == f"Codex workspace: {starter_file.parent.resolve()}\n"
+    )
+    assert result.stderr == ""
     (summary,) = tmp_path.glob("steering-replay-*/summary.md")
+    assert batch.stdout == (
+        f"Results: {summary.parent.resolve()}\n"
+        "scenario-1/baseline: Completed\n"
+        "scenario-1/configured: Completed\n"
+        "scenario-2/baseline: Completed\n"
+        "scenario-2/configured: Completed\n"
+    )
+    assert batch.stderr == ""
     for name in ("scenario-1", "scenario-2"):
         folder = summary.parent / name
         assert (folder / "scenario.yml").read_bytes() == scenario.read_bytes()
