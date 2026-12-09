@@ -1,3 +1,5 @@
+"""Exercise the replay command with a fake Codex executable."""
+
 import os
 import subprocess
 import sys
@@ -5,11 +7,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from steering_replay.cli import load_suite
+
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "suite.yml"
 
 FAKE_CODEX = """import json
 import sys
 from pathlib import Path
+
+from steering_replay.cli import load_suite
 
 args = sys.argv[1:]
 workspace = Path.cwd()
@@ -36,11 +42,29 @@ print(json.dumps({"type": "thread.started", "thread_id": thread}))
 
 
 class ReplayTest(unittest.TestCase):
-    def test_isolates_variants_resumes_threads_and_continues_after_failure(self):
+    """Check workspace isolation and resumed turns through the CLI."""
+
+    def test_composes_prompt_fragments_in_declared_order(self) -> None:
+        loaded = load_suite(EXAMPLE)
+        baseline = (EXAMPLE.parent / "base.md").read_text(encoding="utf-8")
+        addition = (EXAMPLE.parent / "no-unsolicited-edits.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertEqual(loaded.prompts["baseline"], baseline.rstrip())
+        self.assertEqual(
+            loaded.prompts["revised"],
+            f"{baseline.rstrip()}\n\n{addition.rstrip()}",
+        )
+
+    def test_isolates_variants_resumes_threads_and_continues_after_failure(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             fake_codex = directory / "codex"
-            fake_codex.write_text(f"#!{sys.executable}\n{FAKE_CODEX}", encoding="utf-8")
+            fake_codex.write_text(
+                f"#!{sys.executable}\n{FAKE_CODEX}", encoding="utf-8"
+            )
             fake_codex.chmod(0o755)
             environment = {
                 **os.environ,
@@ -57,18 +81,24 @@ class ReplayTest(unittest.TestCase):
             )
 
             self.assertEqual(result.returncode, 1, result.stderr)
-            self.assertIn("baseline: turn 2: Codex exited with status 9", result.stdout)
+            self.assertIn(
+                "baseline: turn 2: Codex exited with status 9", result.stdout
+            )
             self.assertIn("revised: Completed", result.stdout)
             (results,) = directory.glob("steering-replay-*")
             summary = (results / "summary.md").read_text(encoding="utf-8")
             self.assertIn("| Failed |", summary)
             self.assertIn("| Completed |", summary)
             revised = results / "preview-and-confirm" / "revised"
-            conversation = (revised / "conversation.md").read_text(encoding="utf-8")
+            conversation = (revised / "conversation.md").read_text(
+                encoding="utf-8"
+            )
             self.assertEqual(conversation.count("Simulated reply"), 2)
             self.assertNotIn(
                 "Pacific wren",
-                (EXAMPLE.parent / "starter" / "birds.txt").read_text(encoding="utf-8"),
+                (EXAMPLE.parent / "starter" / "birds.txt").read_text(
+                    encoding="utf-8"
+                ),
             )
 
 

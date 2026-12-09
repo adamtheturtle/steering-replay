@@ -7,6 +7,7 @@ import json
 import shutil
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import mkdtemp
 from typing import Annotated
@@ -19,41 +20,64 @@ Text = Annotated[str, StringConstraints(min_length=1)]
 
 
 class Turn(BaseModel):
+    """One user message in a scripted conversation."""
+
     model_config = ConfigDict(extra="forbid")
 
     text: Text
     speaker: Text | None = None
 
     def message(self) -> str:
+        """Render the turn with its optional speaker label."""
         if self.speaker is None:
             return self.text
         return f"{self.speaker}:\n\n{self.text}"
 
 
 class Suite(BaseModel):
+    """The variants, scripted conversations, and starter for a replay batch."""
+
     model_config = ConfigDict(extra="forbid")
 
     starter: Text | None = None
     variants: Annotated[dict[Slug, list[Text]], Field(min_length=1)]
     scenarios: Annotated[
-        dict[Slug, Annotated[list[Turn], Field(min_length=1)]], Field(min_length=1)
+        dict[Slug, Annotated[list[Turn], Field(min_length=1)]],
+        Field(min_length=1),
     ]
 
 
-def load_suite(path: Path) -> tuple[Suite, dict[str, str]]:
-    suite = Suite.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+@dataclass(frozen=True)
+class LoadedSuite:
+    """A validated suite with its assembled prompt variants."""
+
+    suite: Suite
+    prompts: dict[str, str]
+
+
+def load_suite(path: Path) -> LoadedSuite:
+    """Read a suite and resolve its prompt files."""
+    suite = Suite.model_validate(
+        yaml.safe_load(path.read_text(encoding="utf-8"))
+    )
     prompts = {
         name: "\n\n".join(
-            (path.parent / file).read_text(encoding="utf-8").rstrip() for file in files
+            (path.parent / file).read_text(encoding="utf-8").rstrip()
+            for file in files
         )
         for name, files in suite.variants.items()
     }
-    return suite, prompts
+    return LoadedSuite(suite=suite, prompts=prompts)
 
 
 def replay(
-    codex: str, workspace: Path, output: Path, instructions: str, turns: list[Turn]
+    codex: str,
+    workspace: Path,
+    output: Path,
+    instructions: str,
+    turns: list[Turn],
 ) -> str | None:
+    """Save the conversation and return an error if replay fails."""
     command = [
         codex,
         "exec",
@@ -69,7 +93,9 @@ def replay(
         f"developer_instructions={json.dumps(instructions, ensure_ascii=False)}",
     ]
     thread = None
-    with (output / "conversation.md").open("w", encoding="utf-8") as conversation:
+    with (output / "conversation.md").open(
+        "w", encoding="utf-8"
+    ) as conversation:
         for number, turn in enumerate(turns, start=1):
             arguments = command.copy()
             if thread is not None:
@@ -94,7 +120,9 @@ def replay(
                 return f"turn {number}: Codex exited with status {result.returncode}"
             if not reply.is_file():
                 return f"turn {number}: Codex produced no final reply"
-            conversation.write(f"### Codex\n\n{reply.read_text(encoding='utf-8')}\n\n")
+            conversation.write(
+                f"### Codex\n\n{reply.read_text(encoding='utf-8')}\n\n"
+            )
             if thread is None and number < len(turns):
                 for line in result.stdout.splitlines():
                     event = json.loads(line)
@@ -110,6 +138,7 @@ def replay(
 
 
 def main() -> int:
+    """Run the requested suite and return its exit status."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "suite", type=Path, help="YAML file with variants and scenarios"
@@ -117,9 +146,12 @@ def main() -> int:
     args = parser.parse_args()
     suite_path = args.suite.resolve()
     try:
-        suite, prompts = load_suite(suite_path)
+        loaded = load_suite(suite_path)
+        suite = loaded.suite
         starter = (
-            (suite_path.parent / suite.starter).resolve() if suite.starter else None
+            (suite_path.parent / suite.starter).resolve()
+            if suite.starter
+            else None
         )
         if starter is not None and not starter.is_dir():
             raise ValueError(f"starter directory does not exist: {starter}")
@@ -136,7 +168,7 @@ def main() -> int:
     failed = False
     summary = ["| Scenario | Variant | Replay |", "| --- | --- | --- |"]
     for scenario, turns in suite.scenarios.items():
-        for variant, instructions in prompts.items():
+        for variant, instructions in loaded.prompts.items():
             relative = Path(scenario) / variant
             output = results / relative
             output.mkdir(parents=True)
@@ -146,7 +178,9 @@ def main() -> int:
                     workspace.mkdir()
                 else:
                     shutil.copytree(starter, workspace, symlinks=True)
-                (output / "prompt.txt").write_text(instructions, encoding="utf-8")
+                (output / "prompt.txt").write_text(
+                    instructions, encoding="utf-8"
+                )
                 error = replay(codex, workspace, output, instructions, turns)
             except (OSError, ValueError) as exception:
                 error = str(exception)
@@ -156,7 +190,9 @@ def main() -> int:
             )
             print(f"{scenario}/{variant}: {error or status}", flush=True)
             failed |= error is not None
-    (results / "summary.md").write_text("\n".join(summary) + "\n", encoding="utf-8")
+    (results / "summary.md").write_text(
+        "\n".join(summary) + "\n", encoding="utf-8"
+    )
     return int(failed)
 
 

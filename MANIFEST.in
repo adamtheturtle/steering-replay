@@ -1,0 +1,3 @@
+include LICENSE README.rst uv.lock
+recursive-include examples *.md *.txt *.yml
+recursive-include tests *.py

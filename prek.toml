@@ -1,0 +1,29 @@
+#:schema https://www.schemastore.org/prek.json
+
+fail_fast = true
+default_install_hook_types = ["pre-commit", "pre-push"]
+
+[[repos]]
+repo = "https://github.com/pre-commit/pre-commit-hooks"
+rev = "v6.0.0"
+hooks = [
+  { id = "check-added-large-files", groups = ["lint"], stages = ["pre-commit"] },
+  { id = "check-case-conflict", groups = ["lint"], stages = ["pre-commit"] },
+  { id = "check-merge-conflict", groups = ["lint"], stages = ["pre-commit"] },
+  { id = "check-toml", groups = ["lint"], stages = ["pre-commit"] },
+  { id = "check-yaml", groups = ["lint"], stages = ["pre-commit"] },
+  { id = "end-of-file-fixer", groups = ["lint"], stages = ["pre-commit"] },
+  { id = "trailing-whitespace", groups = ["lint"], stages = ["pre-commit"] },
+]
+
+[[repos]]
+repo = "local"
+hooks = [
+  { id = "pyproject-fmt", name = "Format pyproject.toml", entry = "uv run --locked pyproject-fmt", language = "system", files = { glob = "pyproject.toml" }, groups = ["lint"], stages = ["pre-commit"] },
+  { id = "ruff-check", name = "Ruff check", entry = "uv run --locked ruff check --fix", language = "system", types = ["python"], groups = ["lint"], stages = ["pre-commit"] },
+  { id = "ruff-format", name = "Ruff format", entry = "uv run --locked ruff format", language = "system", types = ["python"], groups = ["lint"], stages = ["pre-commit"] },
+  { id = "actionlint", name = "Check GitHub Actions", entry = "uv run --locked actionlint", language = "system", files = { glob = ".github/workflows/*.yml" }, pass_filenames = false, groups = ["lint"], stages = ["pre-commit"] },
+  { id = "zizmor", name = "Audit GitHub Actions", entry = "uv run --locked zizmor --offline .github", language = "system", files = { glob = ".github/workflows/*.yml" }, pass_filenames = false, groups = ["lint"], stages = ["pre-commit"] },
+  { id = "uv-lock", name = "Check uv.lock", entry = "uv lock --check", language = "system", files = { glob = ["pyproject.toml", "uv.lock"] }, pass_filenames = false, groups = ["lint"], stages = ["pre-commit"] },
+  { id = "ty", name = "Type-check Python", entry = "uv run --locked ty check src tests", language = "system", pass_filenames = false, groups = ["types"], stages = ["pre-push"] },
+]
