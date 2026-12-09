@@ -94,6 +94,11 @@ class ReplayTest(unittest.TestCase):
                 encoding="utf-8"
             )
             self.assertEqual(conversation.count("Simulated reply"), 2)
+            transcript = (revised / "transcript.jsonl").read_text(
+                encoding="utf-8"
+            )
+            self.assertEqual(transcript.count('"thread.started"'), 2)
+            self.assertTrue((revised / "codex.log").is_file())
             self.assertNotIn(
                 "Pacific wren",
                 (EXAMPLE.parent / "starter" / "birds.txt").read_text(

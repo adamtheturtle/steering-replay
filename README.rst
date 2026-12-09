@@ -62,3 +62,14 @@ The test suite uses a fake Codex executable and runs without Codex credentials.
 .. |Lint| image:: https://github.com/adamtheturtle/steering-replay/actions/workflows/lint.yml/badge.svg
    :target: https://github.com/adamtheturtle/steering-replay/actions/workflows/lint.yml
    :alt: Lint status
+
+Python API
+----------
+
+Adapters can use ``steering_replay.replay_conversation`` with a Codex executable,
+a prepared workspace, an output directory, developer instructions, and a sequence
+of ``steering_replay.Turn`` objects.
+The function returns ``None`` on completion or an error message when Codex cannot
+complete a turn.
+Each output directory contains ``conversation.md``, ``transcript.jsonl``, and
+``codex.log``, along with the per-turn artifacts.
