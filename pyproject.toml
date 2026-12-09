@@ -62,8 +62,7 @@ line-length = 79
 extend-exclude = [ "src/steering_replay/_setuptools_scm_version.py" ]
 lint.select = [ "ALL" ]
 # COM812 conflicts with formatting; the license is in LICENSE.
-# D203/D213 select Google style. D205 allows wrapped summaries.
-lint.ignore = [ "COM812", "CPY001", "D203", "D205", "D213" ]
+lint.ignore = [ "COM812", "CPY001" ]
 lint.explicit-preview-rules = true
 lint.per-file-ignores."tests/*.py" = [ "S101" ]
 lint.unfixable = [ "ERA001" ]

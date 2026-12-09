@@ -91,7 +91,7 @@ def main(suite_path: Path) -> None:
     results = Path(mkdtemp(prefix="steering-replay-")).resolve()
     shutil.copyfile(suite_path, results / "suite.yml")
     completed = _batch.replay_batch(
-        codex=codex,
+        codex=_replay.Codex(executable=codex),
         results=results,
         prompts=loaded.prompts,
         scenarios={
