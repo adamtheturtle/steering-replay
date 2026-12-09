@@ -37,38 +37,6 @@ else:
 """
 
 
-def test_trial_is_visible_in_click_help() -> None:
-    """Expose the trial as a discoverable Click subcommand."""
-    result = CliRunner().invoke(main, ["--help"], terminal_width=80)
-    assert result.exit_code == 0, result.output
-    assert result.output == (
-        "Usage: steering-replay [OPTIONS] COMMAND [ARGS]...\n\n"
-        "  Compare Codex conversations across prompt variants.\n\n"
-        "Options:\n"
-        "  -h, --help  Show this message and exit.\n\n"
-        "Commands:\n"
-        "  suite  Replay the prompt variants and scenarios defined in SUITE.\n"
-        "  try    Run a trial from prompt files and optional scenarios.\n"
-    )
-
-    result = CliRunner().invoke(main, ["try", "-h"], terminal_width=80)
-    assert result.exit_code == 0, result.output
-    assert result.output == (
-        "Usage: steering-replay try [OPTIONS]\n\n"
-        "  Run a trial from prompt files and optional scenarios.\n\n"
-        "Options:\n"
-        "  --configured FILE       Configured prompt file.\n"
-        "  --baseline FILE         Baseline prompt file.\n"
-        "  --baseline-only\n"
-        "  --starter DIRECTORY     Starter directory.\n"
-        "  --starter-zip FILE      Starter ZIP.\n"
-        "  --scenario FILE\n"
-        "  --speaker ROLE[=LABEL]  Map a scenario role to a label, or leave it\n"
-        "                          unlabelled.\n"
-        "  -h, --help              Show this message and exit.\n"
-    )
-
-
 def test_baseline_only_requires_a_baseline_file() -> None:
     """Report missing trial options as a Click usage error."""
     result = CliRunner().invoke(main, ["try", "--baseline-only"])
