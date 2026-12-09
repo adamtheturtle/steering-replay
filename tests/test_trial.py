@@ -14,16 +14,20 @@ from pathlib import Path
 args = sys.argv[1:]
 if args[0] == "-C":
     assert (Path(args[1]) / "message.txt").read_text() == "starter"
-    assert 'developer_instructions="baseline"' in args
+    assert args[2:] == ["-s", "workspace-write", "-c", 'developer_instructions="baseline"']
 else:
-    assert Path("message.txt").read_text() == "starter"
+    workspace = Path.cwd()
+    output = workspace.parent
+    assert (workspace / "message.txt").read_text() == "starter"
     turn = sys.stdin.read()
-    if "resume" in args:
-        assert args[args.index("resume") + 1] == "test-thread"
-        assert turn == "Hello again."
+    if turn == "Hello again.":
+        reply = output / "turn-2.txt"
+        assert args[9:] == ["resume", "test-thread", "--output-last-message", str(reply), "-"]
     else:
         assert turn == "Host:\\n\\nSay hello."
-    Path(args[args.index("--output-last-message") + 1]).write_text("Hello.")
+        reply = output / "turn-1.txt"
+        assert args[9:] == ["--output-last-message", str(reply), "-"]
+    reply.write_text("Hello.")
     print(json.dumps({"type": "thread.started", "thread_id": "test-thread"}))
 """
 
@@ -75,8 +79,17 @@ turns:
         text=True,
         check=True,
     )
-    assert "Codex workspace:" in result.stdout
     (summary,) = tmp_path.glob("steering-replay-*/summary.md")
+    (starter_file,) = tmp_path.glob("steering-replay-*/message.txt")
+    assert result.stdout == (
+        f"Results: {summary.parent.resolve()}\n"
+        "scenario-1/baseline: Completed\n"
+        "scenario-1/configured: Completed\n"
+        "scenario-2/baseline: Completed\n"
+        "scenario-2/configured: Completed\n"
+        f"Codex workspace: {starter_file.parent.resolve()}\n"
+    )
+    assert result.stderr == ""
     for name in ("scenario-1", "scenario-2"):
         folder = summary.parent / name
         assert (folder / "scenario.yml").read_bytes() == scenario.read_bytes()
