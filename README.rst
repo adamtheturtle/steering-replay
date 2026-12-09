@@ -10,7 +10,7 @@ Install Python 3.11 or later and sign in to the `Codex CLI <https://learn.chatgp
 .. code-block:: sh
 
    uv tool install steering-replay
-   steering-replay suite.yml
+   steering-replay suite suite.yml
 
 Use the `example suite <https://github.com/adamtheturtle/steering-replay/tree/main/examples>`_ to define prompt variants, conversations, and optional starter files.
 Open ``summary.md`` in the printed results directory to find each conversation and final workspace.

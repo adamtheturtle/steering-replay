@@ -58,16 +58,14 @@ class ReplayTest(unittest.TestCase):
 
     def test_missing_codex_is_a_usage_error(self) -> None:
         with tempfile.TemporaryDirectory() as empty_path:
-            for options in ([str(EXAMPLE)], ["suite", str(EXAMPLE)]):
-                with self.subTest(options=options):
-                    result = CliRunner().invoke(
-                        main, options, env={"PATH": empty_path}
-                    )
-                    self.assertEqual(result.exit_code, 2, result.output)
-                    self.assertIn(
-                        "Install the Codex CLI and put it on PATH.",
-                        result.output,
-                    )
+            result = CliRunner().invoke(
+                main, ["suite", str(EXAMPLE)], env={"PATH": empty_path}
+            )
+
+        self.assertEqual(result.exit_code, 2, result.output)
+        self.assertIn(
+            "Install the Codex CLI and put it on PATH.", result.output
+        )
 
     def test_isolates_variants_resumes_threads_and_continues_after_failure(
         self,
@@ -85,7 +83,13 @@ class ReplayTest(unittest.TestCase):
                 "TMPDIR": temporary,
             }
             result = subprocess.run(
-                [sys.executable, "-m", "steering_replay.cli", str(EXAMPLE)],
+                [
+                    sys.executable,
+                    "-m",
+                    "steering_replay.cli",
+                    "suite",
+                    str(EXAMPLE),
+                ],
                 env=environment,
                 cwd=directory,
                 capture_output=True,

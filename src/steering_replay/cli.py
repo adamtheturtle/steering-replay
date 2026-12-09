@@ -57,24 +57,8 @@ def load_suite(path: Path) -> LoadedSuite:
     return LoadedSuite(suite=suite, prompts=prompts)
 
 
-class _ReplayGroup(click.Group):
-    """Accept a suite path directly as well as named subcommands."""
-
-    def resolve_command(
-        self, ctx: click.Context, args: list[str]
-    ) -> tuple[str | None, click.Command | None, list[str]]:
-        """Route legacy positional suite paths to the suite command."""
-        if (
-            not args[0].startswith("-")
-            and self.get_command(ctx, args[0]) is None
-        ):
-            args = ["suite", *args]
-        return super().resolve_command(ctx, args)
-
-
 @click.group(
     "steering-replay",
-    cls=_ReplayGroup,
     context_settings={"help_option_names": ["-h", "--help"]},
 )
 def main() -> None:
