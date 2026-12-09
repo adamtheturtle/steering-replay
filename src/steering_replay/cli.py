@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import argparse
 import shutil
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import mkdtemp
 from typing import Annotated
 from zipfile import BadZipFile
 
+import click
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -58,19 +57,43 @@ def load_suite(path: Path) -> LoadedSuite:
     return LoadedSuite(suite=suite, prompts=prompts)
 
 
-def main() -> int:
-    """Run the requested suite and return its exit status."""
-    if sys.argv[1:2] == ["try"]:
-        return _try_main(sys.argv[2:])
-    parser = argparse.ArgumentParser(
-        description=__doc__,
-        epilog="Run 'steering-replay try --help' to use prepared prompt files.",
-    )
-    parser.add_argument(
-        "suite", type=Path, help="YAML file with variants and scenarios"
-    )
-    args = parser.parse_args()
-    suite_path = args.suite.resolve()
+class _ReplayGroup(click.Group):
+    """Accept a suite path directly as well as named subcommands."""
+
+    def resolve_command(
+        self, ctx: click.Context, args: list[str]
+    ) -> tuple[str | None, click.Command | None, list[str]]:
+        """Route legacy positional suite paths to the suite command."""
+        if (
+            not args[0].startswith("-")
+            and self.get_command(ctx, args[0]) is None
+        ):
+            args = ["suite", *args]
+        return super().resolve_command(ctx, args)
+
+
+@click.group(
+    "steering-replay",
+    cls=_ReplayGroup,
+    context_settings={"help_option_names": ["-h", "--help"]},
+)
+def main() -> None:
+    """Compare Codex conversations across prompt variants."""
+
+
+@main.command("suite")
+@click.argument(
+    "suite_path",
+    metavar="SUITE",
+    type=click.Path(
+        exists=True, dir_okay=False, resolve_path=True, path_type=Path
+    ),
+)
+def run_suite(suite_path: Path) -> None:
+    """Replay the prompt variants and scenarios defined in SUITE.
+
+    SUITE is a YAML file with variants and scenarios.
+    """
     try:
         loaded = load_suite(suite_path)
         suite = loaded.suite
@@ -82,92 +105,102 @@ def main() -> int:
         if starter is not None and not starter.is_dir():
             raise ValueError(f"starter directory does not exist: {starter}")
     except (OSError, ValueError, yaml.YAMLError) as error:
-        parser.error(str(error))
+        raise click.UsageError(str(error)) from error
 
     codex = shutil.which("codex")
     if codex is None:
-        parser.error("Install the Codex CLI and put it on PATH.")
+        raise click.UsageError("Install the Codex CLI and put it on PATH.")
 
     results = Path(mkdtemp(prefix="steering-replay-")).resolve()
     shutil.copyfile(suite_path, results / "suite.yml")
-    return int(
-        not replay_batch(
-            codex=codex,
-            results=results,
-            prompts=loaded.prompts,
-            scenarios={
-                name: Scenario(name=name, turns=turns)
-                for name, turns in suite.scenarios.items()
-            },
-            starter=starter,
-        )
+    completed = replay_batch(
+        codex=codex,
+        results=results,
+        prompts=loaded.prompts,
+        scenarios={
+            name: Scenario(name=name, turns=turns)
+            for name, turns in suite.scenarios.items()
+        },
+        starter=starter,
     )
+    if not completed:
+        raise click.ClickException("One or more replays failed.")
 
 
-def _try_main(argv: list[str]) -> int:
+_PROMPT_FILE = click.Path(exists=True, dir_okay=False, path_type=Path)
+
+
+@main.command("try")
+@click.option(
+    "--configured", type=_PROMPT_FILE, help="Configured prompt file."
+)
+@click.option("--baseline", type=_PROMPT_FILE, help="Baseline prompt file.")
+@click.option("--baseline-only", is_flag=True)
+@click.option(
+    "--starter",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="Starter directory.",
+)
+@click.option("--starter-zip", type=_PROMPT_FILE, help="Starter ZIP.")
+@click.option("--scenario", type=_PROMPT_FILE, multiple=True)
+@click.option(
+    "--speaker",
+    multiple=True,
+    metavar="ROLE[=LABEL]",
+    help="Map a scenario role to a label, or leave it unlabelled.",
+)
+def run_trial(
+    *,
+    configured: Path | None,
+    baseline: Path | None,
+    baseline_only: bool,
+    starter: Path | None,
+    starter_zip: Path | None,
+    scenario: tuple[Path, ...],
+    speaker: tuple[str, ...],
+) -> None:
     """Run a trial from prompt files and optional scenarios."""
-    parser = argparse.ArgumentParser(
-        prog="steering-replay try", description=_try_main.__doc__
-    )
-    parser.add_argument(
-        "--configured", type=Path, help="Configured prompt file"
-    )
-    parser.add_argument("--baseline", type=Path, help="Baseline prompt file")
-    parser.add_argument("--baseline-only", action="store_true")
-    starter = parser.add_mutually_exclusive_group()
-    starter.add_argument("--starter", type=Path, help="Starter directory")
-    starter.add_argument("--starter-zip", type=Path, help="Starter ZIP")
-    parser.add_argument("--scenario", type=Path, action="append", default=[])
-    parser.add_argument(
-        "--speaker",
-        action="append",
-        default=[],
-        metavar="ROLE[=LABEL]",
-        help="Map a scenario role to a label, or leave it unlabelled",
-    )
-    args = parser.parse_args(argv)
-    required = "--baseline" if args.baseline_only else "--configured"
-    if (args.baseline if args.baseline_only else args.configured) is None:
-        parser.error(f"{required} is required for this trial")
+    if baseline_only and baseline is None:
+        raise click.UsageError("--baseline is required with --baseline-only.")
+    if not baseline_only and configured is None:
+        raise click.UsageError("--configured is required for this trial.")
+    if starter is not None and starter_zip is not None:
+        raise click.UsageError(
+            "--starter and --starter-zip are mutually exclusive."
+        )
+
+    speakers: dict[str, str | None] = {}
+    for mapping in speaker:
+        role, _, label = mapping.partition("=")
+        if not role or role in speakers:
+            raise click.BadParameter(
+                f"Each speaker must name a distinct role: {mapping!r}",
+                param_hint="--speaker",
+            )
+        speakers[role] = label or None
+
     try:
-        speakers: dict[str, str | None] = {}
-        for mapping in args.speaker:
-            role, _, label = mapping.partition("=")
-            if not role or role in speakers:
-                message = (
-                    f"Each --speaker must name a distinct role: {mapping!r}"
-                )
-                raise ValueError(message)
-            speakers[role] = label or None
-        if args.starter is not None and not args.starter.is_dir():
-            message = f"starter directory does not exist: {args.starter}"
-            raise ValueError(message)
-        return try_prompt(
+        status = try_prompt(
             PromptTarget(
-                configured=(
-                    args.configured.read_bytes().decode("utf-8") or None
-                    if args.configured is not None
-                    else None
-                ),
-                baseline=(
-                    args.baseline.read_bytes().decode("utf-8") or None
-                    if args.baseline is not None
-                    else None
-                ),
-                starter_zip=(
-                    args.starter_zip.read_bytes()
-                    if args.starter_zip is not None
-                    else None
-                ),
+                configured=_read_prompt(configured),
+                baseline=_read_prompt(baseline),
+                starter_zip=starter_zip.read_bytes() if starter_zip else None,
             ),
-            baseline_only=args.baseline_only,
-            starter=args.starter,
-            scenario_paths=args.scenario,
+            baseline_only=baseline_only,
+            starter=starter,
+            scenario_paths=scenario,
             speakers=speakers,
         )
     except (OSError, ValueError, BadZipFile) as error:
-        parser.error(str(error))
+        raise click.UsageError(str(error)) from error
+    if status:
+        click.get_current_context().exit(status)
+
+
+def _read_prompt(path: Path | None) -> str | None:
+    """Read a UTF-8 prompt, preserving its line endings."""
+    return (path.read_bytes().decode("utf-8") or None) if path else None
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

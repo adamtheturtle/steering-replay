@@ -26,6 +26,7 @@ classifiers = [
 ]
 dynamic = [ "version" ]
 dependencies = [
+    "click>=8.1,<9",
     "pydantic>=2.7,<3",
     "pyyaml>=6,<7",
 ]

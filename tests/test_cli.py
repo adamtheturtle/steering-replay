@@ -7,7 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from steering_replay.cli import load_suite
+from click.testing import CliRunner
+
+from steering_replay.cli import load_suite, main
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "suite.yml"
 
@@ -54,6 +56,19 @@ class ReplayTest(unittest.TestCase):
             f"{baseline.rstrip()}\n\n{addition.rstrip()}",
         )
 
+    def test_missing_codex_is_a_usage_error(self) -> None:
+        with tempfile.TemporaryDirectory() as empty_path:
+            for options in ([str(EXAMPLE)], ["suite", str(EXAMPLE)]):
+                with self.subTest(options=options):
+                    result = CliRunner().invoke(
+                        main, options, env={"PATH": empty_path}
+                    )
+                    self.assertEqual(result.exit_code, 2, result.output)
+                    self.assertIn(
+                        "Install the Codex CLI and put it on PATH.",
+                        result.output,
+                    )
+
     def test_isolates_variants_resumes_threads_and_continues_after_failure(
         self,
     ) -> None:
@@ -79,6 +94,7 @@ class ReplayTest(unittest.TestCase):
             )
 
             self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("One or more replays failed.", result.stderr)
             self.assertIn(
                 "baseline: turn 2: Codex exited with status 9", result.stdout
             )

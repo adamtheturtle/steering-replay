@@ -7,6 +7,10 @@ import sys
 from pathlib import Path
 from zipfile import ZipFile
 
+from click.testing import CliRunner
+
+from steering_replay.cli import main
+
 FAKE_CODEX = """
 import json
 import sys
@@ -27,6 +31,24 @@ else:
     Path(args[args.index("--output-last-message") + 1]).write_text("Hello.")
     print(json.dumps({"type": "thread.started", "thread_id": "test-thread"}))
 """
+
+
+def test_trial_is_visible_in_click_help() -> None:
+    """Expose the trial as a discoverable Click subcommand."""
+    result = CliRunner().invoke(main, ["--help"])
+    assert result.exit_code == 0, result.output
+    assert "Run a trial from prompt files" in result.output
+
+    result = CliRunner().invoke(main, ["try", "-h"])
+    assert result.exit_code == 0, result.output
+    assert "--starter-zip" in result.output
+
+
+def test_baseline_only_requires_a_baseline_file() -> None:
+    """Report missing trial options as a Click usage error."""
+    result = CliRunner().invoke(main, ["try", "--baseline-only"])
+    assert result.exit_code == 2, result.output
+    assert "--baseline is required" in result.stderr
 
 
 def test_runs_batch_and_interactive_from_the_same_zip(tmp_path: Path) -> None:
