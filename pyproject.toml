@@ -59,7 +59,6 @@ version_scheme = "post-release"
 line-length = 79
 extend-exclude = [ "**/_setuptools_scm_version.py" ]
 lint.select = [ "ANN", "B", "D", "E4", "E7", "E9", "F", "I", "RUF", "UP" ]
-lint.per-file-ignores."tests/*.py" = [ "D102" ]
 lint.pydocstyle.convention = "google"
 
 [tool.pyproject-fmt]
