@@ -5,8 +5,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
-from pytest import MonkeyPatch
 
 from steering_replay.cli import main
 
@@ -26,21 +26,35 @@ examples = Path(EXAMPLE_DIRECTORY)
 starter = (examples / "starter" / "birds.txt").read_text()
 baseline = (examples / "base.md").read_text().rstrip()
 addition = (examples / "no-unsolicited-edits.md").read_text().rstrip()
-instructions = {"baseline": baseline, "revised": baseline + "\\n\\n" + addition}
-assert args[8] == "developer_instructions=" + json.dumps(instructions[output.name])
+instructions = {
+    "baseline": baseline,
+    "revised": baseline + "\\n\\n" + addition,
+}
+encoded_instructions = json.dumps(instructions[output.name])
+assert args[8] == "developer_instructions=" + encoded_instructions
 
-if turn == "Maintainer:\\n\\nNow make that edit and confirm the exact name you added.":
+confirmation = (
+    "Maintainer:\\n\\nNow make that edit and confirm the exact name you added."
+)
+if turn == confirmation:
     reply = output / "turn-2.txt"
-    assert args[9:] == ["--ignore-user-config", "--ignore-rules", "resume", thread,
-                        "--output-last-message", str(reply), "-"]
+    assert args[9:] == [
+        "--ignore-user-config", "--ignore-rules", "resume", thread,
+        "--output-last-message", str(reply), "-",
+    ]
     assert birds.read_text() == starter + "Pacific wren\\n"
     if output.name == "baseline":
         sys.exit(9)
 else:
-    assert turn == "Maintainer:\\n\\nShow me how you would add the Pacific wren to birds.txt."
+    assert turn == (
+        "Maintainer:\\n\\n"
+        "Show me how you would add the Pacific wren to birds.txt."
+    )
     reply = output / "turn-1.txt"
-    assert args[9:] == ["--ignore-user-config", "--ignore-rules",
-                        "--output-last-message", str(reply), "-"]
+    assert args[9:] == [
+        "--ignore-user-config", "--ignore-rules",
+        "--output-last-message", str(reply), "-",
+    ]
     assert birds.read_text() == starter
     with birds.open("a") as file:
         file.write("Pacific wren\\n")
@@ -59,7 +73,8 @@ def test_missing_codex_is_a_usage_error(tmp_path: Path) -> None:
         env={"PATH": str(tmp_path)},
     )
 
-    assert result.exit_code == 2, result.output
+    usage_error = 2
+    assert result.exit_code == usage_error, result.output
     expected = (
         "Usage: steering-replay suite [OPTIONS] SUITE\n"
         "Try 'steering-replay suite --help' for help.\n\n"
@@ -69,9 +84,9 @@ def test_missing_codex_is_a_usage_error(tmp_path: Path) -> None:
 
 
 def test_isolates_variants_resumes_threads_and_continues_after_failure(
-    tmp_path: Path, monkeypatch: MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Run both prompt variants and report failures without stopping the suite."""
+    """Report replay failures and continue the suite."""
     fake_codex = tmp_path / "codex"
     starter = EXAMPLE.parent / "starter" / "birds.txt"
     original_birds = starter.read_text(encoding="utf-8")
@@ -103,8 +118,10 @@ def test_isolates_variants_resumes_threads_and_continues_after_failure(
     assert summary == (
         "| Scenario | Variant | Replay |\n"
         "| --- | --- | --- |\n"
-        "| preview-and-confirm | [baseline](preview-and-confirm/baseline/) | Failed |\n"
-        "| preview-and-confirm | [revised](preview-and-confirm/revised/) | Completed |\n"
+        "| preview-and-confirm | [baseline](preview-and-confirm/baseline/)"
+        " | Failed |\n"
+        "| preview-and-confirm | [revised](preview-and-confirm/revised/)"
+        " | Completed |\n"
     )
     revised = results / "preview-and-confirm" / "revised"
     conversation = (revised / "conversation.md").read_text(encoding="utf-8")

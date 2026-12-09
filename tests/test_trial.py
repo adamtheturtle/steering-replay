@@ -6,10 +6,12 @@ import tempfile
 from pathlib import Path
 from zipfile import ZipFile
 
+import pytest
 from click.testing import CliRunner
-from pytest import MonkeyPatch
 
 from steering_replay.cli import main
+
+_USAGE_ERROR = 2
 
 FAKE_CODEX = """
 import json
@@ -19,7 +21,9 @@ from pathlib import Path
 args = sys.argv[1:]
 if args[0] == "-C":
     assert (Path(args[1]) / "message.txt").read_text() == "starter"
-    assert args[2:] == ["-s", "workspace-write", "-c", 'developer_instructions="baseline"']
+    assert args[2:] == [
+        "-s", "workspace-write", "-c", 'developer_instructions="baseline"'
+    ]
 else:
     workspace = Path.cwd()
     output = workspace.parent
@@ -27,7 +31,9 @@ else:
     turn = sys.stdin.read()
     if turn == "Hello again.":
         reply = output / "turn-2.txt"
-        assert args[9:] == ["resume", "test-thread", "--output-last-message", str(reply), "-"]
+        assert args[9:] == [
+            "resume", "test-thread", "--output-last-message", str(reply), "-"
+        ]
     else:
         assert turn == "Host:\\n\\nSay hello."
         reply = output / "turn-1.txt"
@@ -40,7 +46,7 @@ else:
 def test_baseline_only_requires_a_baseline_file() -> None:
     """Report missing trial options as a Click usage error."""
     result = CliRunner().invoke(main, ["try", "--baseline-only"])
-    assert result.exit_code == 2, result.output
+    assert result.exit_code == _USAGE_ERROR, result.output
     expected = (
         "Usage: steering-replay try [OPTIONS]\n"
         "Try 'steering-replay try --help' for help.\n\n"
@@ -50,7 +56,7 @@ def test_baseline_only_requires_a_baseline_file() -> None:
 
 
 def test_runs_batch_and_interactive_from_the_same_zip(
-    tmp_path: Path, monkeypatch: MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Use the CLI with rendered prompts, a ZIP, and custom roles."""
     fake_codex = tmp_path / "codex"

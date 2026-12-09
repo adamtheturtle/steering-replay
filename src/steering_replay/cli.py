@@ -81,17 +81,19 @@ def _run_suite(suite_path: Path) -> None:
         suite = loaded.suite
         starter = (
             (suite_path.parent / suite.starter).resolve()
-            if suite.starter
+            if suite.starter is not None
             else None
         )
         if starter is not None and not starter.is_dir():
-            raise ValueError(f"starter directory does not exist: {starter}")
+            msg = f"starter directory does not exist: {starter}"
+            raise click.UsageError(msg)
     except (OSError, ValueError, yaml.YAMLError) as error:
         raise click.UsageError(str(error)) from error
 
     codex = shutil.which("codex")
     if codex is None:
-        raise click.UsageError("Install the Codex CLI and put it on PATH.")
+        msg = "Install the Codex CLI and put it on PATH."
+        raise click.UsageError(msg)
 
     results = Path(mkdtemp(prefix="steering-replay-")).resolve()
     shutil.copyfile(suite_path, results / "suite.yml")
@@ -106,7 +108,8 @@ def _run_suite(suite_path: Path) -> None:
         starter=starter,
     )
     if not completed:
-        raise click.ClickException("One or more replays failed.")
+        msg = "One or more replays failed."
+        raise click.ClickException(msg)
 
 
 _PROMPT_FILE = click.Path(exists=True, dir_okay=False, path_type=Path)
@@ -131,7 +134,7 @@ _PROMPT_FILE = click.Path(exists=True, dir_okay=False, path_type=Path)
     metavar="ROLE[=LABEL]",
     help="Map a scenario role to a label, or leave it unlabelled.",
 )
-def _run_trial(
+def _run_trial(  # noqa: PLR0913 - One parameter per Click option.
     *,
     configured: Path | None,
     baseline: Path | None,
@@ -143,22 +146,21 @@ def _run_trial(
 ) -> None:
     """Run a trial from prompt files and optional scenarios."""
     if baseline_only and baseline is None:
-        raise click.UsageError("--baseline is required with --baseline-only.")
+        message = "--baseline is required with --baseline-only."
+        raise click.UsageError(message)
     if not baseline_only and configured is None:
-        raise click.UsageError("--configured is required for this trial.")
+        message = "--configured is required for this trial."
+        raise click.UsageError(message)
     if starter is not None and starter_zip is not None:
-        raise click.UsageError(
-            "--starter and --starter-zip are mutually exclusive."
-        )
+        message = "--starter and --starter-zip are mutually exclusive."
+        raise click.UsageError(message)
 
     speakers: dict[str, str | None] = {}
     for mapping in speaker:
         role, _, label = mapping.partition("=")
         if not role or role in speakers:
-            raise click.BadParameter(
-                f"Each speaker must name a distinct role: {mapping!r}",
-                param_hint="--speaker",
-            )
+            message = f"Each speaker must name a distinct role: {mapping!r}"
+            raise click.BadParameter(message, param_hint="--speaker")
         speakers[role] = label or None
 
     try:
