@@ -23,7 +23,8 @@ class _Suite(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    starter: _Text | None = None
+    # A suite without a starter begins in an empty workspace.
+    starter: _Text | None = None  # noqa: NOD001
     variants: Annotated[dict[_Slug, list[_Text]], Field(min_length=1)]
     scenarios: Annotated[
         dict[_Slug, Annotated[list[_replay.Turn], Field(min_length=1)]],
@@ -91,11 +92,11 @@ def main(suite_path: Path) -> None:
     results = Path(mkdtemp(prefix="steering-replay-")).resolve()
     shutil.copyfile(suite_path, results / "suite.yml")
     completed = _batch.replay_batch(
-        codex=_replay.Codex(executable=codex),
+        codex=_replay.Codex(executable=codex, use_user_config=False),
         results=results,
         prompts=loaded.prompts,
         scenarios={
-            name: _batch.Scenario(name=name, turns=turns)
+            name: _batch.Scenario(name=name, turns=turns, source=None)
             for name, turns in suite.scenarios.items()
         },
         starter=starter,

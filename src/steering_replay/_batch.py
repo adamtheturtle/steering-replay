@@ -24,7 +24,7 @@ class Scenario:
 
     name: str
     turns: Sequence[Turn]
-    source: Path | None = None
+    source: Path | None
 
 
 def _component(name: str) -> str:
@@ -40,7 +40,7 @@ def replay_batch(
     results: Path,
     prompts: Mapping[str, str],
     scenarios: Mapping[str, Scenario],
-    starter: Path | None = None,
+    starter: Path | None,
 ) -> bool:
     """Replay all variants and save their artifacts in an existing directory.
 

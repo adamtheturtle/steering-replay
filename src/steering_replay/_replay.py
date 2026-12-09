@@ -23,7 +23,8 @@ class Turn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: Text
-    speaker: Text | None = None
+    # Conversation YAML may omit the speaker.
+    speaker: Text | None = None  # noqa: NOD001
 
     def message(self) -> str:
         """Render the turn with its optional speaker label."""
@@ -37,7 +38,7 @@ class Codex:
     """A Codex executable and its replay configuration policy."""
 
     executable: str
-    use_user_config: bool = False
+    use_user_config: bool
 
 
 def replay_conversation(

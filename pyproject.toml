@@ -38,6 +38,7 @@ scripts.steering-replay = "steering_replay.cli:main"
 [dependency-groups]
 dev = [
   "actionlint-py==1.7.12.25",
+  "no-defaults==2026.9.1",
   "prek==0.6",
   "pyproject-fmt==2.31.4",
   "pytest==9.2",
@@ -66,6 +67,7 @@ lint.ignore = [ "COM812", "CPY001" ]
 lint.explicit-preview-rules = true
 lint.per-file-ignores."tests/*.py" = [ "S101" ]
 lint.unfixable = [ "ERA001" ]
+lint.external = [ "NOD" ]
 lint.flake8-tidy-imports.banned-api."operator.attrgetter".msg = "Use an explicitly typed callable."
 lint.flake8-tidy-imports.banned-api."typing.cast".msg = "Use explicit narrowing or a typed variable."
 lint.pydocstyle.convention = "google"
@@ -93,3 +95,8 @@ run.source = [ "steering_replay" ]
 run.omit = [ "*/_setuptools_scm_version.py" ]
 run.branch = true
 report.show_missing = true
+
+[tool.no_defaults]
+private_only = true
+respect_reexports = true
+per_file_enforcement."tests/**" = "all"
