@@ -1,6 +1,6 @@
-Usage: steering-replay [OPTIONS] SUITE
+Usage: steering-replay suite [OPTIONS] SUITE
 
-  Compare Codex conversations across prompt variants.
+  Replay the prompt variants and scenarios defined in SUITE.
 
   SUITE is a YAML file with variants and scenarios.
 

@@ -1,0 +1,10 @@
+Usage: steering-replay [OPTIONS] COMMAND [ARGS]...
+
+  Compare Codex conversations across prompt variants.
+
+Options:
+  -h, --help  Show this message and exit.
+
+Commands:
+  suite  Replay the prompt variants and scenarios defined in SUITE.
+  try    Run a trial from prompt files and optional scenarios.
