@@ -43,6 +43,7 @@ repo = "local"
 hooks = [
   { id = "actionlint", name = "actionlint", entry = "uv run --locked --group=dev actionlint", language = "system", pass_filenames = false, types_or = ["yaml"], priority = 500, stages = ["pre-commit"], groups = ["fast", "lint-pre-commit"] },
   { id = "ty", name = "ty", stages = ["pre-push"], groups = ["typecheck", "lint-pre-push"], priority = 520, entry = "uv run --locked --group=dev ty check", language = "system", types_or = ["python", "toml"], pass_filenames = false },
+  { id = "no-defaults", name = "Check Python defaults", entry = "uv run --locked --group=dev no-defaults src tests", language = "system", types_or = ["python", "toml"], pass_filenames = false, stages = ["pre-commit"], groups = ["fast", "lint-pre-commit"] },
   { id = "ruff-check-fix", name = "Ruff check fix", entry = "uv run --locked --group=dev -m ruff check --fix", language = "system", types_or = ["python"], priority = 160, stages = ["pre-commit"], groups = ["fast", "lint-pre-commit"] },
   { id = "ruff-format-fix", name = "Ruff format", entry = "uv run --locked --group=dev -m ruff format", language = "system", types_or = ["python"], priority = 180, stages = ["pre-commit"], groups = ["fast", "lint-pre-commit"] },
   { id = "pyproject-fmt-fix", name = "pyproject-fmt", entry = "uv run --locked --group=dev pyproject-fmt", language = "system", types_or = ["toml"], files = { glob = "**/pyproject.toml" }, priority = 200, stages = ["pre-commit"], groups = ["fast", "lint-pre-commit"] },

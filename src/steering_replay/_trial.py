@@ -31,7 +31,7 @@ class PromptTarget:
 
     configured: str | None
     baseline: str | None
-    starter_zip: bytes | None = None
+    starter_zip: bytes | None
 
 
 class _ScenarioTurn(BaseModel):
