@@ -5,7 +5,7 @@ Steering Replay
 
 Replay the same YAML conversation against different Codex prompts and compare the replies and resulting files.
 
-Install Python 3.11 or later and sign in to the `Codex CLI <https://learn.chatgpt.com/docs/non-interactive-mode>`_.
+Install Python 3.13 or later and sign in to the `Codex CLI <https://learn.chatgpt.com/docs/non-interactive-mode>`_.
 
 .. code-block:: sh
 
