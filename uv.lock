@@ -392,6 +392,18 @@ wheels = [
 ]
 
 [[package]]
+name = "pytest-fail-on-skip"
+version = "2026.12.16"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pytest" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ab/01/c7fefba4bc107da796bb3e0b2b0b3ff08db07aa605981b134b09f42b05fb/pytest_fail_on_skip-2026.12.16.tar.gz", hash = "sha256:36c8a4fb3c45c9c708f5ac56265156b2cc3c077ee407e71f5c8240ca661154bd", size = 16027, upload-time = "2026-12-16T03:59:39.168Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/78/43/1d8c4079435461b948f356f540c917ed634997cfddc8c254d85e99b0f70d/pytest_fail_on_skip-2026.12.16-py3-none-any.whl", hash = "sha256:f2fd377b6043a03fa3ea9934143eb3e20394dfbb444144cd70a5b149e5ff6c46", size = 5272, upload-time = "2026-12-16T03:59:37.985Z" },
+]
+
+[[package]]
 name = "pytest-regressions"
 version = "2.10.0"
 source = { registry = "https://pypi.org/simple" }
@@ -502,6 +514,7 @@ dev = [
     { name = "pyproject-fmt" },
     { name = "pytest" },
     { name = "pytest-cov" },
+    { name = "pytest-fail-on-skip" },
     { name = "pytest-regressions" },
     { name = "ruff" },
     { name = "ty" },
@@ -524,6 +537,7 @@ dev = [
     { name = "pyproject-fmt", specifier = "==2.31.4" },
     { name = "pytest", specifier = "==9.2" },
     { name = "pytest-cov", specifier = "==7.1" },
+    { name = "pytest-fail-on-skip", specifier = "==2026.12.16" },
     { name = "pytest-regressions", specifier = "==2.10.0" },
     { name = "ruff", specifier = "==0.17.6" },
     { name = "ty", specifier = "==1.2" },
