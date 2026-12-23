@@ -39,7 +39,7 @@ dev = [
   "actionlint-py==1.7.12.25",
   "no-defaults==2026.12.12",
   "prek==0.6.1",
-  "pyproject-fmt==2.31.4",
+  "pyproject-fmt==2.31.6",
   "pytest==9.2",
   "pytest-cov==7.1",
   "pytest-fail-on-skip==2026.12.16.1",
